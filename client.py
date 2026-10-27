@@ -1,5 +1,4 @@
 from network import nodes
 
-
-message = 'It smells like updog in here'
+message = input("type a message to send to the server:\n")
 client = nodes('localhost',8000).client(message)
