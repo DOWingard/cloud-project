@@ -26,7 +26,6 @@ class nodes:
 
         Agrs:
         '''
-        response = 'Whats updog?'
         isUp = True
 
         # ensures its closed after, 'with' binds to __enter__ then calls __exit__ when
@@ -41,13 +40,31 @@ class nodes:
             while isUp:
                 
                 userMessage = incomingSocket.recv(self.bufSize).decode('utf-8')
+                response = self._processMessage(userMessage)
                 incomingSocket.send(bytearray(response, encoding='utf-8'))
 
                 isUp = False
-
             incomingSocket.close()
+            print("Process finished with exit code 0")
 
-        
+    # process message string
+    @staticmethod
+    def _processMessage(message: str) -> str:
+        '''
+        Processes the client message for the server response
+
+        Args:
+
+            message (string) : incoming client message
+
+        Returns:
+
+            string : message for the server to return to client
+        '''
+        # TODO: Implement message processing
+        response = message
+
+        return response
 
     def client(self, message: str) -> None:
         '''
@@ -76,7 +93,8 @@ class nodes:
 
                 completed = True
 
-        
+
+    # Error handler     
     @staticmethod
     def _errorHandler(varToCheck, targetType: type) -> None:
         '''
@@ -88,7 +106,7 @@ class nodes:
             raise TypeError(f"{varToCheck} must be {targetType} type")
 
 
-
+    
 
             
         
