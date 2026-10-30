@@ -1,7 +1,7 @@
 import socket
 
 
-IP_ADDRESS='localhost'
+IP_ADDRESS='192.168.1.257'
 PORT=4000
 
 
@@ -40,7 +40,11 @@ class nodes:
         # socket defines __exit__ such that it calls close()
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as TCPsocket:
             TCPsocket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            TCPsocket.bind((self.serverIP,self.serverPort))
+            try:
+                TCPsocket.bind((self.serverIP,self.serverPort))
+            except:
+                print(f"Server failed to bind to {self.serverIP}:{self.serverPort}")
+                return
             TCPsocket.listen(5) # same backlog size as class slides
             incomingSocket, incomingAddress = TCPsocket.accept()
 
@@ -70,7 +74,11 @@ class nodes:
 
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as TCPsocket:
             
-            TCPsocket.connect((self.serverIP, self.serverPort))
+            try: 
+                TCPsocket.connect((self.serverIP, self.serverPort))
+            except:
+                print(f"Client could not connect to {self.serverIP}:{self.serverPort}")
+                return
 
             while not completed:
                 message = input("type a message to send to the server:\n\n")
