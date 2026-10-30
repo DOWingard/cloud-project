@@ -1,8 +1,10 @@
 import socket
 
 
-IP_ADDRESS='192.168.1.257'
-PORT=4000
+IP_ADDRESS_TEST='localhost'
+IP_ADDRESS='0.0.0.0'
+PORT_TEST=4000
+PORT=6767
 
 
 
@@ -45,6 +47,7 @@ class nodes:
             except:
                 print(f"Server failed to bind to {self.serverIP}:{self.serverPort}")
                 return
+            print(f"Bind to {self.serverIP}:{self.serverPort} successful\n")
             TCPsocket.listen(5) # same backlog size as class slides
             incomingSocket, incomingAddress = TCPsocket.accept()
 
@@ -77,8 +80,9 @@ class nodes:
             try: 
                 TCPsocket.connect((self.serverIP, self.serverPort))
             except:
-                print(f"Client could not connect to {self.serverIP}:{self.serverPort}")
+                print(f"Client could not connect to server at {self.serverIP}:{self.serverPort}")
                 return
+            print(f"Connection to {self.serverIP}:{self.serverPort} successful\n")
 
             while not completed:
                 message = input("type a message to send to the server:\n\n")
