@@ -2,8 +2,10 @@ import socket
 
 
 IP_ADDRESS_TEST='localhost'
-IP_ADDRESS='0.0.0.0'
 PORT_TEST=4000
+
+
+IP_ADDRESS='0.0.0.0'
 PORT=6767
 
 
