@@ -14,6 +14,10 @@ class nodes:
     def __init__(self, serverIP: str, serverPort: int):
         '''
         class constructor
+
+        Args:
+            serverIP   (str) : IPv4 address, throws if not a string
+            serverPort (int) : Forwarded port number, throws if not integer
         '''
         self._errorHandler(serverIP, str)
         self._errorHandler(serverPort, int)
@@ -28,8 +32,6 @@ class nodes:
     def server(self) -> None :
         '''
         network class instance of the server.
-
-        Agrs:
         '''
         isUp = True
 
@@ -62,10 +64,6 @@ class nodes:
     def client(self) -> None:
         '''
         network class instance of the client.
-
-        Args: 
-            serverIP   (string)  : IPv4 address of the server
-            serverPort (integer) : Port number of the server
         '''
 
         completed = False 
