@@ -1,4 +1,4 @@
-from network import nodes
+import network
 
-message = input("type a message to send to the server:\n")
-client = nodes('localhost',8000).client(message)
+
+client = network.nodes(network.IP_ADDRESS,network.PORT).client()

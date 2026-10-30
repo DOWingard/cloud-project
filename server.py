@@ -1,3 +1,3 @@
-from network import nodes
+import network
 
-server = nodes('localhost',8000).server()
+server = network.nodes(network.IP_ADDRESS,network.PORT).server()

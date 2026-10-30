@@ -1,6 +1,11 @@
 import socket
 
 
+IP_ADDRESS='localhost'
+PORT=4000
+
+
+
 class nodes:
     '''
     Class for client-server functionality. Can be used to build either side of the application
@@ -32,20 +37,51 @@ class nodes:
         # the 'with' block exits
         # socket defines __exit__ such that it calls close()
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as TCPsocket:
-
-            TCPsocket.bind(('localhost',self.serverPort))
+            TCPsocket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            TCPsocket.bind((self.serverIP,self.serverPort))
             TCPsocket.listen(5) # same backlog size as class slides
             incomingSocket, incomingAddress = TCPsocket.accept()
 
             while isUp:
                 
                 userMessage = incomingSocket.recv(self.bufSize).decode('utf-8')
-                response = self._processMessage(userMessage)
+                if userMessage == 'exit':
+                    response = 'shutting down the server'
+                else:    
+                    response = self._processMessage(userMessage) + " from the server!\n"
                 incomingSocket.send(bytearray(response, encoding='utf-8'))
 
-                isUp = False
+                if userMessage == 'exit':
+                    isUp = False
+
             incomingSocket.close()
             print("Process finished with exit code 0")
+
+
+
+    def client(self) -> None:
+        '''
+        network class instance of the client.
+
+        Args: 
+            serverIP   (string)  : IPv4 address of the server
+            serverPort (integer) : Port number of the server
+        '''
+
+        completed = False 
+
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as TCPsocket:
+            
+            TCPsocket.connect((self.serverIP, self.serverPort))
+
+            while not completed:
+                message = input("type a message to send to the server:\n\n")
+                TCPsocket.send(bytearray(message, encoding='utf-8'))
+                response = TCPsocket.recv(self.bufSize).decode('utf-8') 
+                print(response)
+                if response == 'shutting down the server':
+                    completed = True
+
 
     # process message string
     @staticmethod
@@ -66,32 +102,8 @@ class nodes:
 
         return response
 
-    def client(self, message: str) -> None:
-        '''
-        network class instance of the client.
-
-        Args: 
-            message    (string)  : message user wants to send to server
-            serverIP   (string)  : IPv4 address of the server
-            serverPort (integer) : Port number of the server
-        '''
-        # Handle type errors with the helper
-        self._errorHandler(message, str)
 
 
-        completed = False 
-
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as TCPsocket:
-            
-            TCPsocket.connect((self.serverIP, self.serverPort))
-
-            while not completed:
-
-                TCPsocket.send(bytearray(message, encoding='utf-8'))
-                response = TCPsocket.recv(self.bufSize).decode('utf-8')
-                print(response)
-
-                completed = True
 
 
     # Error handler     
