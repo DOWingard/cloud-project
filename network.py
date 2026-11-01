@@ -1,15 +1,6 @@
 import socket
 
 
-IP_ADDRESS_TEST='localhost'
-PORT_TEST=4000
-
-
-IP_ADDRESS='0.0.0.0'
-PORT=6767
-
-
-
 class nodes:
     '''
     Class for client-server functionality. Can be used to build either side of the application
@@ -56,10 +47,11 @@ class nodes:
             while isUp:
                 
                 userMessage = incomingSocket.recv(self.bufSize).decode('utf-8')
+                print(userMessage)
                 if userMessage == 'exit':
                     response = 'shutting down the server'
                 else:    
-                    response = self._processMessage(userMessage) + " from the server!\n"
+                    response = self._processMessage(userMessage)
                 incomingSocket.send(bytearray(response, encoding='utf-8'))
 
                 if userMessage == 'exit':
@@ -88,7 +80,7 @@ class nodes:
 
             while not completed:
                 message = input("type a message to send to the server:\n\n")
-                TCPsocket.send(bytearray(message, encoding='utf-8'))
+                TCPsocket.send(bytearray(message+"\n", encoding='utf-8'))
                 response = TCPsocket.recv(self.bufSize).decode('utf-8') 
                 print(response)
                 if response == 'shutting down the server':
@@ -110,7 +102,7 @@ class nodes:
             string : message for the server to return to client
         '''
         # TODO: Implement message processing
-        response = message
+        response = message.upper()
 
         return response
 

@@ -1,10 +1,7 @@
-import network
+from network import nodes
 
-usrInput = input("\nType 'live' to bind to external port, otherwise local test:\n\n")
+IP_ADDRESS = str(input("\nInput IP: "))
+PORT = int(input("\nInput Port: "))
 
-if usrInput == 'live':  
-    print(f'Using {network.IP_ADDRESS}:{network.PORT}')
-    server = network.nodes(network.IP_ADDRESS,network.PORT).server()
-else:
-    print(f'Using {network.IP_ADDRESS_TEST}:{network.PORT_TEST}')
-    server = network.nodes(network.IP_ADDRESS_TEST,network.PORT_TEST).server()
+print(f'Using {IP_ADDRESS}:{PORT}')
+server = nodes(IP_ADDRESS,PORT).server()
