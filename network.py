@@ -101,8 +101,7 @@ class nodes:
 
             string : message for the server to return to client
         '''
-        # TODO: Implement message processing
-        response = message.upper()
+        response = message.upper() # convert string message to uppercase
 
         return response
 
