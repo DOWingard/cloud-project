@@ -4,6 +4,9 @@ on: #runs on manual or push to main
   workflow_dispatch:
   push:
     branches: [main]
+    paths-ignore: # skipped only when every file in the push matches
+      - '**.md'
+      - '**.txt'
 
 jobs: # one job per VM
   deploy-server:
