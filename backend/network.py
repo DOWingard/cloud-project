@@ -1,7 +1,7 @@
 import socket
 import sys
 
-# Private or Public IP are set as SERVER_HOST in github actions
+# The server address clients connect to comes from the SERVER_HOST environment variable
 WILDCARD_BIND="0.0.0.0"
 PORT=6767
 
@@ -72,30 +72,30 @@ class nodes:
 
     def client(self) -> None:
         '''
-        network class instance of the client.
+        network class instance of the client
+        sends any number of messages, one connection per message, until the server confirms it is shutting down 
+        or the user interrupts.
         '''
 
-        completed = False 
-
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as TCPsocket:
-            
-            try: 
-                TCPsocket.connect((self.serverIP, self.serverPort))
-            except OSError as e:
-                print(f"Client could not connect to server at {self.serverIP}:{self.serverPort}: {e}")
-                sys.exit(1)
-            print(f"Connection to {self.serverIP}:{self.serverPort} successful\n")
-
-            while not completed:
+        while True:
+            try:
                 message = input("type a message to send to the server:\n\n")
-                TCPsocket.send(bytearray(message+"\n", encoding='utf-8'))
-                response = TCPsocket.recv(self.bufSize).decode('utf-8')
-                if not response:
-                    print("Server closed the connection")
-                    break
-                print(response)
-                if response == 'shutting down the server':
-                    completed = True
+            except (EOFError, KeyboardInterrupt):
+                print("\nClient stopped")
+                break
+
+            if not message.strip():   # the server sends no reply to a blank message
+                continue
+
+            try:
+                response = self.send_msg(message)
+            except OSError as e:
+                print(f"Could not reach server at {self.serverIP}:{self.serverPort}: {e}")
+                continue
+
+            print(response)
+            if response == 'shutting down the server':
+                break
 
 
     def send_msg(self, message: str, timeout: float = 5.0) -> str:
@@ -151,6 +151,15 @@ class nodes:
         Checks if the variable is the correct type and throws if not
 
         We only need: int, string
+
+        Args: 
+
+            varsToCheck (any)  : any input variable to typecheck
+            targetType  (type) : target type
+
+        Returns:
+
+            None : only throws on type mismatch 
         '''
         if not isinstance(varToCheck, targetType):
             raise TypeError(f"{varToCheck} must be {targetType} type")
