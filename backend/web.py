@@ -18,8 +18,8 @@ if not SERVER_HOST:
     print('SERVER_HOST environment variable is not set')
     sys.exit(1)
 
-WEB_BIND = '127.0.0.1'
-WEB_PORT = 8080
+WEB_BIND = '0.0.0.0'
+WEB_PORT = 80
 MAX_BODY = 4096
 INDEX = Path(__file__).resolve().parent.parent / 'frontend' / 'index.html'
 
