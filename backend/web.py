@@ -66,14 +66,6 @@ class handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         '''
         Serves the frontend page at '/'
-
-        Args:
-
-            None : the requested path is read from self.path
-
-        Returns:
-
-            None : 200 with the page, 404 for other paths, 500 if the page cannot be read
         '''
         if self.path != '/':
             self._send(404, 'not found', 'text/plain')
@@ -90,15 +82,6 @@ class handler(BaseHTTPRequestHandler):
         '''
         Accepts {"message": "..."} at '/send', forwards it to the server over TCP,
         and returns {"response": "..."}
-
-        Args:
-
-            None : the JSON request body is read from self.rfile, sized by the Content-Length header
-
-        Returns:
-
-            None : 200 with the server reply, 400 for invalid input, 404 for other paths,
-                   413 if the body is too large, 502 if the server cannot be reached
         '''
         if self.path != '/send':
             self._send(404, 'not found', 'text/plain')
