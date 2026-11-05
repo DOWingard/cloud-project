@@ -21,6 +21,11 @@
 +--------------------------------------------------------------+
 ```
 
+## Public IP with web page
+```bash
+35.224.55.138
+```
+
 Cloud webservice demo for class.
 
 TODO: Make it do actual stuff and things of the *cool* variety
