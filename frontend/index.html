@@ -1,0 +1,23 @@
+<!doctype html>
+<title>Message Relay - Derek Wingard 327</title>
+<h1>Send message to server, response is in all caps</h1>
+<div><h3>Fun Fact: FORTRAN is the best language</h3></div>
+<input id="msg">
+<button id="send">Send</button>
+<pre id="out"></pre>
+<script>
+  document.getElementById('send').onclick = async () => {
+    let line;
+    try {
+      const res = await fetch('/send', {
+        method: 'POST',
+        body: JSON.stringify({message: document.getElementById('msg').value})
+      });
+      const data = await res.json();
+      line = data.response ?? data.error;
+    } catch (err) {
+      line = 'request failed: ' + err;
+    }
+    document.getElementById('out').textContent += line + '\n';
+  };
+</script>
