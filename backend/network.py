@@ -98,6 +98,30 @@ class nodes:
                     completed = True
 
 
+    def send_msg(self, message: str, timeout: float = 5.0) -> str:
+        '''
+        Sends a single message instead of terminal implementation in client
+
+        Args:
+
+            message (string) : message to send
+            timeout (float)  : timeout before throws no response
+
+        returns:
+
+            decoded reply from server
+        '''
+
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as TCPsocket:
+            TCPsocket.settimeout(timeout)
+            TCPsocket.connect((self.serverIP, self.serverPort))
+            TCPsocket.sendall((message + "\n").encode('utf-8'))
+            reply = TCPsocket.recv(self.bufSize)
+        if not reply:
+            raise ConnectionError("server closed the connection without replying")
+        return reply.decode('utf-8')
+
+
     # process message string
     @staticmethod
     def _processMessage(message: str) -> str:
