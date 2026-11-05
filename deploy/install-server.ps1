@@ -4,7 +4,7 @@ Set-StrictMode -Version Latest  # variable name types become errors
 
 $ServiceName  = 'cloud-server'
 $Source       = Join-Path $PSScriptRoot '..\backend' #location of files deploying
-$Target       = 'C:app\backend' # location they end up on server
+$Target       = 'C:\app\backend' # location they end up on server
 $Python       = (Get-Command python).Source # grabs path to python.exe
 
 robocopy $Source $Target /MIR # copies code into the app\backend files, removes stale code (MIR copies source)
@@ -15,12 +15,15 @@ if (-not (Get-Service $ServiceName -ErrorAction SilentlyContinue)) {
 } 
 
 
-nssm set $ServiceName AppDirectory $Target     # service runs here
-nssm set $ServiceName '-u server.py'           # service runs this
-nssm set $ServiceName Start SERVICE_AUTO_START # start at boot
+nssm set $ServiceName AppDirectory $Target          # service runs here
+nssm set $ServiceName AppParameters '-u server.py'  # service runs this
+nssm set $ServiceName Start SERVICE_AUTO_START      # start at boot
 
 Restart-Service $ServiceName # starts or restarts service to pick up new code
 Start-Sleep -Seconds 3 # wait(3)
 if ((Get-Service $ServiceName).Status -ne 'Running') {throw 'server did not start'} # fail pipeline if server crashes at startup
+
+# CI reports the last native exit code; make success explicit
+exit 0
 
 

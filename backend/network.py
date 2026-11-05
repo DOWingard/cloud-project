@@ -1,8 +1,7 @@
 import socket
+import sys
 
-
-PRIVATE_IP="10.128.0.3"
-PUBLIC_IP="35.224.55.138"
+# Private or Public IP are set as SERVER_HOST in github actions
 WILDCARD_BIND="0.0.0.0"
 PORT=6767
 
@@ -33,7 +32,6 @@ class nodes:
         '''
         network class instance of the server.
         '''
-        isUp = True
 
         # ensures its closed after, 'with' binds to __enter__ then calls __exit__ when
         # the 'with' block exits
@@ -41,30 +39,35 @@ class nodes:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as TCPsocket:
             TCPsocket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
-                TCPsocket.bind((self.serverIP,self.serverPort))
-            except:
-                print(f"Server failed to bind to {self.serverIP}:{self.serverPort}")
-                return
+                TCPsocket.bind((self.serverIP, self.serverPort))
+            except OSError as e:
+                print(f"Server failed to bind to {self.serverIP}:{self.serverPort}: {e}")
+                sys.exit(1)
             print(f"Bind to {self.serverIP}:{self.serverPort} successful\n")
-            TCPsocket.listen(5) # same backlog size as class slides
-            incomingSocket, incomingAddress = TCPsocket.accept()
+            TCPsocket.listen(5)
+            isUp = True
 
-            while isUp:
-                
-                userMessage = incomingSocket.recv(self.bufSize).decode('utf-8')
-                print(userMessage)
-                if userMessage == 'exit':
-                    response = 'shutting down the server'
-                else:    
-                    response = self._processMessage(userMessage)
-                incomingSocket.send(bytearray(response, encoding='utf-8'))
+            while isUp:                                    # outer loop: one iteration per client
+                incomingSocket, incomingAddress = TCPsocket.accept()
+                print(f"Client connected: {incomingAddress}")
+                with incomingSocket:                       # closes the connection when the block ends
+                    try:
+                        while True:                        # inner loop: one iteration per message
+                            data = incomingSocket.recv(self.bufSize)
+                            if not data:                   # empty bytes = client closed the connection
+                                print(f"Client disconnected: {incomingAddress}")
+                                break
+                            userMessage = data.decode('utf-8').strip()
+                            print(userMessage)
+                            if userMessage == 'exit':
+                                incomingSocket.send(b'shutting down the server')
+                                isUp = False
+                                break
+                            incomingSocket.send(self._processMessage(userMessage).encode('utf-8'))
+                    except OSError as e:
+                        print(f"Connection error with {incomingAddress}: {e}")
 
-                if userMessage == 'exit':
-                    isUp = False
-
-            incomingSocket.close()
             print("Process finished with exit code 0")
-
 
 
     def client(self) -> None:
@@ -78,15 +81,18 @@ class nodes:
             
             try: 
                 TCPsocket.connect((self.serverIP, self.serverPort))
-            except:
-                print(f"Client could not connect to server at {self.serverIP}:{self.serverPort}")
-                return
+            except OSError as e:
+                print(f"Client could not connect to server at {self.serverIP}:{self.serverPort}: {e}")
+                sys.exit(1)
             print(f"Connection to {self.serverIP}:{self.serverPort} successful\n")
 
             while not completed:
                 message = input("type a message to send to the server:\n\n")
                 TCPsocket.send(bytearray(message+"\n", encoding='utf-8'))
-                response = TCPsocket.recv(self.bufSize).decode('utf-8') 
+                response = TCPsocket.recv(self.bufSize).decode('utf-8')
+                if not response:
+                    print("Server closed the connection")
+                    break
                 print(response)
                 if response == 'shutting down the server':
                     completed = True
