@@ -10,6 +10,8 @@ jobs: # one job per VM
     runs-on: [self-hosted, windows, server] # picks runner by assigned label
     steps: 
       - uses: actions/checkout@v4 #downloads repo files into the runner
+      - run: python -m unittest discover -s testing -v # a failing test stops the deploy before anything is copied
+                                                       # discover finds test files in testing/ and prints results
       - run: .\deploy\install-server.ps1 # runs this script
 
   deploy-client:
