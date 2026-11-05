@@ -1,0 +1,22 @@
+name: Deploy
+
+on: #runs on manual or push to main
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs: # one job per VM
+  deploy-server:
+    runs-on: [self-hosted, windows, server] # picks runner by assigned label
+    steps: 
+      - uses: actions/checkout@v4 #downloads repo files into the runner
+      - run: .\deploy\install-server.ps1 # runs this script
+
+  deploy-client:
+    needs: deploy-server # client waits for server before deploy
+    runs-on: [self-hosted, windows, client]
+    env:
+      SERVER_HOST: ${{ vars.SERVER_HOST }} # VM IP Address: deploy variable in github action variables
+    steps:
+      - uses: actions/checkout@v4
+      - run: .\deploy\install-client.ps1
