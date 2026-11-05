@@ -1,6 +1,11 @@
 import socket
 
 
+PRIVATE_IP="10.128.0.3"
+PUBLIC_IP="35.224.55.138"
+WILDCARD_BIND="0.0.0.0"
+PORT=6767
+
 class nodes:
     '''
     Class for client-server functionality. Can be used to build either side of the application
