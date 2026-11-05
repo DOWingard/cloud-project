@@ -17,7 +17,7 @@ if (-not (Test-NetConnection $env:SERVER_HOST -Port 6767).TcpTestSucceeded) {
 $FrontendSource = Join-Path $PSScriptRoot '..\frontend' # webpage served by web.py
 $FrontendTarget = 'C:\app\frontend' # web.py looks for ..\frontend relative to backend\
 $WebService     = 'cloud-web'
-$WebPort        = 8080
+$WebPort        = 80
 $Python         = (Get-Command python).Source # grabs path to python.exe
 $null           = Get-Command nssm # fails here with a clear error if nssm is not installed
 
@@ -36,9 +36,9 @@ Restart-Service $WebService # starts or restarts service to pick up new code
 Start-Sleep -Seconds 3 # wait(3)
 if ((Get-Service $WebService).Status -ne 'Running') { throw 'web app did not start' }
 
-# the page must actually be served, not just the process running
+# serve
 $page = Invoke-WebRequest -Uri "http://127.0.0.1:$WebPort/" -UseBasicParsing
 if ($page.StatusCode -ne 200) { throw "web app returned $($page.StatusCode) for /" }
+if ($page.Content -notmatch 'Send message to server') { throw "port $WebPort is not serving the frontend (is IIS still running?)" }
 
-# robocopy leaves a non-zero $LASTEXITCODE on success (1 = files copied); reset it so the CI step reports success
 exit 0
