@@ -11,8 +11,11 @@ on: #runs on manual or push to main
 jobs: # one job per VM
   deploy-server:
     runs-on: [self-hosted, windows, server] # picks runner by assigned label
-    steps: 
+    env:
+      NEON_DB_URL_DEREK: ${{ secrets.NEON_DB_URL_DEREK }} # House A database url: repo secret, masked in logs
+    steps:
       - uses: actions/checkout@v4 #downloads repo files into the runner
+      - run: python -m pip install "psycopg[binary]" python-dotenv # server needs these to query the databases
       - run: python -m unittest discover -s testing -v # a failing test stops the deploy before anything is copied
                                                        # discover finds test files in testing/ and prints results
       - run: .\deploy\install-server.ps1 # runs this script
