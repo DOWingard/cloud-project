@@ -1,24 +1,32 @@
 <!doctype html>
-<title>Message Relay</title>
-<h1>Message Relay - Derek Wingard 327</h1>
-<h2>Send message to server, response is in all caps</h2>
-<input id="msg">
+<title>Smart House Queries</title>
+<h1>Smart House Queries - Derek Wingard 327</h1>
+<h2>Send message to server, only the supported queries are answered</h2>
+<h3>Supported queries</h3>
+<ul>
+  <li>What is the average moisture inside our kitchen fridges in the past hours, week and month?</li>
+  <li>What is the average water consumption per cycle across our smart dishwashers in the past hour, week and month?</li>
+  <li>Which house consumed more electricity in the past 24 hours, and by how much?</li>
+</ul>
+<input id="msg" size="110">
 <button id="send">Send</button>
 <pre id="out"></pre>
 <script>
   document.getElementById('send').onclick = async () => {
+    const message = document.getElementById('msg').value;
     let line;
     try {
       const res = await fetch('/send', {
         method: 'POST',
-        body: JSON.stringify({message: document.getElementById('msg').value})
+        body: JSON.stringify({message: message})
       });
       const data = await res.json();
       line = data.response ?? data.error;
     } catch (err) {
       line = 'request failed: ' + err;
     }
-    document.getElementById('out').textContent += line + '\n';
+    // show the question above its answer, newest at the bottom
+    document.getElementById('out').textContent += '> ' + message + '\n' + line + '\n\n';
   };
 </script>
 <div><h6>Fun Fact: FORTRAN is the best language</h6></div>

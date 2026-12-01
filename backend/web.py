@@ -80,8 +80,9 @@ class handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         '''
-        Accepts {"message": "..."} at '/send', forwards it to the server over TCP,
-        and returns {"response": "..."}
+        Accepts {"message": "..."} at '/send'. If the message is one of the supported queries
+        it is forwarded to the server over TCP, otherwise it is rejected without contacting the server.
+        Returns {"response": "..."}
         '''
         if self.path != '/send':
             self._send(404, 'not found', 'text/plain')
@@ -102,13 +103,21 @@ class handler(BaseHTTPRequestHandler):
             self._json(400, {'error': 'expected JSON like {"message": "hi"}'})
             return
 
-        # a blank message gets no reply from the server, and 'exit' would shut it down
-        if not isinstance(message, str) or not message.strip() or message.strip().lower() == 'exit':
-            self._json(400, {'error': 'message not allowed'})
+        if not isinstance(message, str):
+            self._json(400, {'error': 'message must be text'})
+            return
+
+        # only the three supported queries go to the server, it is sent the query id (Q1, Q2 or Q3)
+        query_id = None
+        for qid in network.QUERIES:
+            if message.strip().lower() == network.QUERIES[qid].lower(): # ignores case and outer spaces
+                query_id = qid
+        if query_id is None: # anything else is rejected here, the server is never contacted
+            self._json(200, {'response': network.REJECT})
             return
 
         try:
-            reply = network.nodes(SERVER_HOST, network.PORT).send_msg(message)
+            reply = network.nodes(SERVER_HOST, network.PORT).send_msg(query_id)
         except OSError as e:
             print(f'upstream failure talking to {SERVER_HOST}:{network.PORT}: {e}')
             self._json(502, {'error': f'could not reach server: {e}'})
