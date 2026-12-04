@@ -10,8 +10,11 @@ from pathlib import Path
 
 import network
 
-
-
+try:
+    from dotenv import load_dotenv
+    load_dotenv() # local runs read SERVER_HOST from the .env in the repo root
+except ImportError:
+    pass # the client VM has no python-dotenv, it gets SERVER_HOST from install-client.ps1
 
 SERVER_HOST = os.environ.get('SERVER_HOST')
 if not SERVER_HOST:
