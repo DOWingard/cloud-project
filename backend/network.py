@@ -77,9 +77,25 @@ def as_of(store) -> str:
     return f'As of {to_pst(now)} (cache refreshes every {cache.CACHE_REFRESH_MINUTES} min)'
 
 
+def owner(house: str) -> str:
+    '''
+    Says whose house a house is
+
+    Args:
+
+        house (string) : house name, e.g. 'House A'
+
+    Returns:
+
+        string : the owner from HOUSES, or the house name if HOUSES doesn't list one
+    '''
+    return cache.HOUSES.get(house, {}).get('owner', house)
+
+
 def source_notes(store) -> list:
     '''
-    Says which database each house's data came from
+    Says whose house each house is and which database its data came from. The local database is
+    the one belonging to the house running this server
 
     Args:
 
@@ -87,17 +103,20 @@ def source_notes(store) -> list:
 
     Returns:
 
-        list : lines of text
+        list : lines of text, e.g. "  House B (Leon): Leon's database (not shared into Derek's database yet)"
     '''
+    local = owner(cache.LOCAL_HOUSE)
     notes = ['Data sources:']
     for house in store.trees:
+        name = owner(house)
+        label = f'{house} ({name})' if name != house else house
         share_start = store.share_start.get(house)
         if house == cache.LOCAL_HOUSE:
-            notes.append(f'  {house}: local database')
+            notes.append(f"  {label}: {name}'s database, the house running this server")
         elif share_start is None:
-            notes.append(f"  {house}: {house}'s own database (sharing not active yet)")
+            notes.append(f"  {label}: {name}'s database (not shared into {local}'s database yet)")
         else:
-            notes.append(f"  {house}: {house}'s own database before {to_pst(share_start)}, shared copy in the local database after")
+            notes.append(f"  {label}: {name}'s database before {to_pst(share_start)}, shared copy in {local}'s database after")
     return notes
 
 
