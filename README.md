@@ -21,36 +21,46 @@
 +--------------------------------------------------------------+
 ```
 
-## Public IP with web page
+## How to access the public Web Page
+
+**Public IP with web page**
 ```bash
 35.224.55.138
 ```
 
-Cloud webservice demo for class.
+You can run it locally if you update the host IP in ```backend/client.py```, but the web page will be live for the duration of the course.
 
-TODO: Make it do actual stuff and things of the *cool* variety
+If you swap host IP, you will need to set the database URL's via 
+```bash
+cp .env.example .env
+```
+where the two variables are `NEON_DB_URL_DEREK` and `NEON_DB_URL_LEON`, then.
 
-## Nodes class
-This contains the client and the server
-* nodes.client(): simple terminal communication to server through TCP, 'exit' shuts down both client and server
-* nodes.server(): sets server up to `0.0.0.0:Port` to listen for incoming messages, responds with them all caps, unless message is `exit`, in which case it sends `shutting down the server`, which triggers client to shut down, and it exits.
+This method is not scalable, but we wanted to do query federation as opposed to using the replicated data in one database and backfilling to store all prior data. In practice, the latter is preferable so scaling to N houses does not mean N database connections, though there would likely not be multiple databases to begin with if we are assuming a startup company beginning to scale.
 
-## Client/Server
-These simple call the nodes.client()/server() with the `IP:Port`
 
-## Web Server
-I removed IIS (the microslopware) because I am using web.py which is just a simple webserver to handle http and facilitate the communication to the server through the front end at frontend/index.html
+## Running Locally
 
-## CI/CD
-Deploys via github actions using 2 actions-runners, one in each windows VM. Server deploys to one, client with webserver and front end deploy to the other. They communicate over private IP on their subnet `10.128.0.0/20`. Workflow runs testing/ directory on server deploy because that comes first, then deploys client. Both deploys pull recent repo from github to the server then run the deploy scripts. In Deploy/ the scripts are each called on the respective VM's. Server is set up to listen to `0.0.0.0:6767` and the client is set up to communicate to `SERVER_HOST:6767`, with a web service at `127.0.0.1:80` so we have full stack communication from front end, through the nodes.send_msg() which acts as a TCP client, to the server. The client can still be used for terminal communciation.
-## Data quality
-Each reading gets the two checks of a gross range test (QARTOD, the NOAA/IOOS standard for sensor networks), done in `cache.py` before it goes into the cache:
+After copying the `cp .env.example .env`, you can set this up locally using 2 terminals with the venv active (or running them as background processes from the same terminal with the active venv) via:
 
-* **FAIL**: physically impossible in the shared unit (`VALID` in `cache.py`): moisture outside 0-100 %, negative water, current below 0 A or above 20 A. Readings sent during House B's ammeter unit switch (06:07-06:11 UTC Dec 3) also fail. Failed readings are left out of every answer.
-* **SUSPECT**: possible, but outside the range the sensor was set to generate, its `desiredMinValue`-`desiredMaxValue` in the DataNiz metadata. Suspect readings are kept in the averages.
+```bash
+# Linux/mac
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cd backend && python server.py # process/terminal 1 
+cd backend && python web.py    # process/terminal 2
 
-Raw data is never deleted, both databases keep every reading. Each reply ends with how many readings of each house were suspect or failed over the reply's longest window, and the server log prints the month's counts on every load and refresh.
+# Windows 
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt 
+cd backend; python server.py    # process/terminal 1
+cd backend; python web.py       # process/terminal 2
+```
 
-Why: DataNiz sends some readings outside a sensor's configured range (e.g. a fridge temperature of -35 °C, a 121 °C wash), and the two houses set their ranges separately, without coordinating, so a reading outside one house's range can be normal for the other's. Flagging instead of dropping keeps both houses' answers from their full data and still shows where the data is questionable.
-
-On House B's data (Dec 3): 38 moisture readings suspect and kept, 283 current readings failed (negative or above 20 A) and left out.
+## Further Documentation
+* [Data Retrieval](docs/DATARETRIEVAL.md)
+* [Distributed Queries](docs/DISTRIBUTEDQUERIES.md)
+* [Metadata & Sharing](docs/METADATA&SHARING.md)
+* [Query Completeness](docs/QUERYCOMPLETENESS.md)
