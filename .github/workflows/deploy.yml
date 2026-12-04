@@ -16,7 +16,7 @@ jobs: # one job per VM
       NEON_DB_URL_LEON: ${{ secrets.NEON_DB_URL_LEON }}   # House B database url
     steps:
       - uses: actions/checkout@v4 #downloads repo files into the runner
-      - run: python -m pip install "psycopg[binary]" python-dotenv # server needs these to query the databases
+      - run: python -m pip install -r requirements.txt # same packages a local run installs: the database driver and .env loader
       - run: python -m unittest discover -s testing -v # a failing test stops the deploy before anything is copied
                                                        # discover finds test files in testing/ and prints results
       - run: .\deploy\install-server.ps1 # runs this script
