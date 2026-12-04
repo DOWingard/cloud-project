@@ -166,15 +166,15 @@ class CacheTest(unittest.TestCase):
             self.store.add(message('b-fridge', minute, 'moist %', 60))
             self.store.add(message('b-fridge', minute, 'current_a', 2))
         q1 = network.average_report(self.store, 'title', '%', 'moisture')
-        self.assertIn('Past hour:  House A 50.00 % (60 readings) |  House B 60.00 % (60 readings) |  All houses 55.00 % (120 readings)', q1)
+        self.assertIn('Past hour:  House A (Derek) 50.00 % (60 readings) |  House B (Leon) 60.00 % (60 readings) |  All houses 55.00 % (120 readings)', q1)
         self.assertIn("House A (Derek): Derek's database, the house running this server", q1)
         self.assertIn("House B (Leon): Leon's database (not shared into Derek's database yet)", q1)
         self.store.add(message('a-dish', NOW, 'water', 10))
         q2 = network.average_report(self.store, 'title', 'gal', 'water', network.LITERS_TO_GALLONS)
-        self.assertIn('House A 2.64 gal (1 readings)', q2) # 10 L shown in gallons
+        self.assertIn('House A (Derek) 2.64 gal (1 readings)', q2) # 10 L shown in gallons
         q3 = network.electricity_report(self.store)
-        self.assertIn('House A: 2.88 kWh (1440 readings)', q3) # 1440 minutes x 1 A x 120 V x 1/60 h / 1000
-        self.assertIn('House B used more electricity than House A, by 2.88 kWh (100.0% more)', q3)
+        self.assertIn('House A (Derek): 2.88 kWh (1440 readings)', q3) # 1440 minutes x 1 A x 120 V x 1/60 h / 1000
+        self.assertIn('House B (Leon) used more electricity than House A (Derek), by 2.88 kWh (100.0% more)', q3)
 
 
 if __name__ == '__main__':

@@ -92,6 +92,22 @@ def owner(house: str) -> str:
     return cache.HOUSES.get(house, {}).get('owner', house)
 
 
+def house_label(house: str) -> str:
+    '''
+    Names a house with its owner for the replies
+
+    Args:
+
+        house (string) : house name, e.g. 'House A'
+
+    Returns:
+
+        string : e.g. 'House A (Derek)', the house name alone if it has no owner
+    '''
+    name = owner(house)
+    return f'{house} ({name})' if name != house else house
+
+
 def source_notes(store) -> list:
     '''
     Says whose house each house is and which database its data came from. The local database is
@@ -109,7 +125,7 @@ def source_notes(store) -> list:
     notes = ['Data sources:']
     for house in store.trees:
         name = owner(house)
-        label = f'{house} ({name})' if name != house else house
+        label = house_label(house)
         share_start = store.share_start.get(house)
         if house == cache.LOCAL_HOUSE:
             notes.append(f"  {label}: {name}'s database, the house running this server")
@@ -138,16 +154,16 @@ def average_report(store, title: str, unit: str, kind: str, scale: float = 1.0) 
         string : reply text for the client
     '''
     lines = [title, as_of(store), '']
-    for label, minutes in WINDOWS:
+    for window_name, minutes in WINDOWS:
         all_sum = 0.0
         all_count = 0
-        line = label + ':'
+        line = window_name + ':'
         for house in store.trees:
             total, count = store.window(house, kind, minutes)
             total = total * scale
             all_sum += total
             all_count += count
-            line += f'  {house} {average(total, count, unit)} |'
+            line += f'  {house_label(house)} {average(total, count, unit)} |'
         lines.append(line + f'  All houses {average(all_sum, all_count, unit)}')
     return '\n'.join(lines + [''] + source_notes(store))
 
@@ -170,14 +186,14 @@ def electricity_report(store) -> str:
     for house in store.trees:
         total, count = store.window(house, 'current', 24 * 60)
         kwh = total * VOLTS * HOURS_PER_READING / 1000
-        lines.append(f'  {house}: {kwh:.2f} kWh ({count} readings)')
+        lines.append(f'  {house_label(house)}: {kwh:.2f} kWh ({count} readings)')
         if count > 0:
             totals.append((kwh, house))
 
     totals.sort(reverse=True) # highest first
     if len(totals) >= 2:
         diff = totals[0][0] - totals[1][0]
-        lines.append(f'\n{totals[0][1]} used more electricity than {totals[1][1]}, by {diff:.2f} kWh ({diff / totals[1][0] * 100:.1f}% more)')
+        lines.append(f'\n{house_label(totals[0][1])} used more electricity than {house_label(totals[1][1])}, by {diff:.2f} kWh ({diff / totals[1][0] * 100:.1f}% more)')
     else:
         lines.append('\nCannot compare, fewer than two houses have electricity data')
     return '\n'.join(lines + [''] + source_notes(store))
