@@ -22,7 +22,7 @@ if not SERVER_HOST:
     sys.exit(1)
 
 WEB_BIND = '0.0.0.0'
-WEB_PORT = 80
+WEB_PORT = int(os.environ.get('WEB_PORT', 80)) # 80 on the VM; ports below 1024 need root on Linux/macOS, so local runs can set WEB_PORT=8080 in .env
 MAX_BODY = 4096
 INDEX = Path(__file__).resolve().parent.parent / 'frontend' / 'index.html'
 
