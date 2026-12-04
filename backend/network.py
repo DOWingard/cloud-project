@@ -77,9 +77,41 @@ def as_of(store) -> str:
     return f'As of {to_pst(now)} (cache refreshes every {cache.CACHE_REFRESH_MINUTES} min)'
 
 
+def owner(house: str) -> str:
+    '''
+    Says whose house a house is
+
+    Args:
+
+        house (string) : house name, e.g. 'House A'
+
+    Returns:
+
+        string : the owner from HOUSES, or the house name if HOUSES doesn't list one
+    '''
+    return cache.HOUSES.get(house, {}).get('owner', house)
+
+
+def house_label(house: str) -> str:
+    '''
+    Names a house with its owner for the replies
+
+    Args:
+
+        house (string) : house name, e.g. 'House A'
+
+    Returns:
+
+        string : e.g. 'House A (Derek)', the house name alone if it has no owner
+    '''
+    name = owner(house)
+    return f'{house} ({name})' if name != house else house
+
+
 def source_notes(store) -> list:
     '''
-    Says which database each house's data came from
+    Says whose house each house is and which database its data came from. The local database is
+    the one belonging to the house running this server
 
     Args:
 
@@ -87,17 +119,20 @@ def source_notes(store) -> list:
 
     Returns:
 
-        list : lines of text
+        list : lines of text, e.g. "  House B (Leon): Leon's database (not shared into Derek's database yet)"
     '''
+    local = owner(cache.LOCAL_HOUSE)
     notes = ['Data sources:']
     for house in store.trees:
+        name = owner(house)
+        label = house_label(house)
         share_start = store.share_start.get(house)
         if house == cache.LOCAL_HOUSE:
-            notes.append(f'  {house}: local database')
+            notes.append(f"  {label}: {name}'s database, the house running this server")
         elif share_start is None:
-            notes.append(f"  {house}: {house}'s own database (sharing not active yet)")
+            notes.append(f"  {label}: {name}'s database (not shared into {local}'s database yet)")
         else:
-            notes.append(f"  {house}: {house}'s own database before {to_pst(share_start)}, shared copy in the local database after")
+            notes.append(f"  {label}: {name}'s database before {to_pst(share_start)}, shared copy in {local}'s database after")
     return notes
 
 
@@ -119,16 +154,16 @@ def average_report(store, title: str, unit: str, kind: str, scale: float = 1.0) 
         string : reply text for the client
     '''
     lines = [title, as_of(store), '']
-    for label, minutes in WINDOWS:
+    for window_name, minutes in WINDOWS:
         all_sum = 0.0
         all_count = 0
-        line = label + ':'
+        line = window_name + ':'
         for house in store.trees:
             total, count = store.window(house, kind, minutes)
             total = total * scale
             all_sum += total
             all_count += count
-            line += f'  {house} {average(total, count, unit)} |'
+            line += f'  {house_label(house)} {average(total, count, unit)} |'
         lines.append(line + f'  All houses {average(all_sum, all_count, unit)}')
     return '\n'.join(lines + [''] + source_notes(store))
 
@@ -151,14 +186,14 @@ def electricity_report(store) -> str:
     for house in store.trees:
         total, count = store.window(house, 'current', 24 * 60)
         kwh = total * VOLTS * HOURS_PER_READING / 1000
-        lines.append(f'  {house}: {kwh:.2f} kWh ({count} readings)')
+        lines.append(f'  {house_label(house)}: {kwh:.2f} kWh ({count} readings)')
         if count > 0:
             totals.append((kwh, house))
 
     totals.sort(reverse=True) # highest first
     if len(totals) >= 2:
         diff = totals[0][0] - totals[1][0]
-        lines.append(f'\n{totals[0][1]} used more electricity than {totals[1][1]}, by {diff:.2f} kWh ({diff / totals[1][0] * 100:.1f}% more)')
+        lines.append(f'\n{house_label(totals[0][1])} used more electricity than {house_label(totals[1][1])}, by {diff:.2f} kWh ({diff / totals[1][0] * 100:.1f}% more)')
     else:
         lines.append('\nCannot compare, fewer than two houses have electricity data')
     return '\n'.join(lines + [''] + source_notes(store))

@@ -13,11 +13,11 @@ CACHE_REFRESH_MINUTES = 1           # how often new readings are pulled from the
 MONTH_MINUTES = 30 * 24 * 60        # the longest query window is one month
 SPARE_MINUTES = 7 * 24 * 60         # room for new minutes, the cache is rebuilt from scratch when it runs out
 
-# Every house in the system: the environment variable holding its database url, and the names of
-# its DataNiz tables. Adding a house is adding an entry here
+# Every house in the system: whose house it is, the environment variable holding its database url,
+# and the names of its DataNiz tables. Adding a house is adding an entry here
 HOUSES = {
-    'House A': {'url': 'NEON_DB_URL_DEREK', 'readings': 'iot_virtual', 'metadata': 'iot_metadata'},
-    'House B': {'url': 'NEON_DB_URL_LEON', 'readings': 'sensor_data_virtual', 'metadata': 'sensor_data_metadata'},
+    'House A': {'owner': 'Derek', 'url': 'NEON_DB_URL_DEREK', 'readings': 'iot_virtual', 'metadata': 'iot_metadata'},
+    'House B': {'owner': 'Leon', 'url': 'NEON_DB_URL_LEON', 'readings': 'sensor_data_virtual', 'metadata': 'sensor_data_metadata'},
 }
 LOCAL_HOUSE = 'House A' # the house running this server, a teammate running their own server changes this
 
