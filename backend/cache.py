@@ -3,12 +3,13 @@ In-memory cache of every house's sensor readings, and the federation rules that 
 database each part of a house's data is read from.
 '''
 import os
+import threading
 import time
 from datetime import datetime, timezone
 
 from fenwick import fenwick
 
-CACHE_REFRESH_MINUTES = 60          # how often new readings are pulled from the databases
+CACHE_REFRESH_MINUTES = 1           # how often new readings are pulled from the databases, the sensors send once a minute
 MONTH_MINUTES = 30 * 24 * 60        # the longest query window is one month
 SPARE_MINUTES = 7 * 24 * 60         # room for new minutes, the cache is rebuilt from scratch when it runs out
 
@@ -104,7 +105,11 @@ def get_sensors(house: str) -> dict:
                 if (kind, unit) not in CONVERTIBLE or (kind == 'current' and unit == 'V' and conversion is None):
                     print(f"cache: {house} sensor '{info['name']}' left out, can't convert {unit} to the shared unit for {kind}")
                     continue
-                details = {'unit': unit, 'max': info.get('maxValue'), 'conversion': conversion}
+                # the range the sensor was set to generate, in its own unit. DataNiz still sends some readings
+                # outside it, those are dropped in normalize(). Factory min/max is the fallback
+                low = info.get('desiredMinValue', info.get('minValue'))
+                high = info.get('desiredMaxValue', info.get('maxValue'))
+                details = {'unit': unit, 'max': info.get('maxValue'), 'conversion': conversion, 'low': low, 'high': high}
                 sensors.setdefault(board['assetUid'], []).append((info['name'], kind, details))
     return sensors
 
@@ -151,6 +156,31 @@ def read_conversion(info: dict) -> dict:
         return None
 
 
+def in_range(value: float, info: dict, time_sent: float) -> bool:
+    '''
+    Checks a raw reading against the range its sensor was set to generate in the metadata
+    (desiredMinValue to desiredMaxValue). An ammeter that switched to volts is only checked from the
+    switch on, its metadata range is in volts and its older readings are amps
+
+    Args:
+
+        value     (float) : raw reading, in the sensor's own unit
+        info      (dict)  : sensor info from get_sensors()
+        time_sent (float) : when the device sent it, unix seconds
+
+    Returns:
+
+        bool : False if the reading is outside the range, True otherwise or if the sensor has no range
+    '''
+    low, high = info.get('low'), info.get('high')
+    if low is None or high is None:
+        return True
+    note = info.get('conversion')
+    if note is not None and time_sent < note['since']:
+        return True
+    return low <= value <= high
+
+
 def normalize(kind: str, value: float, info: dict, time_sent: float) -> float:
     '''
     Converts a reading into its kind's shared unit: moisture %, water L, current A
@@ -166,10 +196,12 @@ def normalize(kind: str, value: float, info: dict, time_sent: float) -> float:
 
         float : the reading in the shared unit, None if it can't be used
     '''
+    if not in_range(value, info, time_sent):
+        return None
+    note = info['conversion']
     if kind == 'moisture' and info['unit'] == 'V': # 0 V is dry, the sensor's max volts is fully wet
         value = value / info['max'] * 100
     # water in L/min needs no change: one reading a minute, so L/min x 1 min = L
-    note = info['conversion']
     if note is not None: # an ammeter that switched from sending amps to sending volts
         if note['skip_from'] <= time_sent < note['skip_to']: # readings during the switch can't be trusted
             return None
@@ -189,7 +221,17 @@ class sensor_cache:
     Each house only shares forward: once it starts sharing, its new readings are also copied into
     the local database, older ones stay only in its own database. So for every other house the cache
     reads [month start, sharing start) from that house's database and the rest from the local copy.
+
+    A background thread refreshes it every CACHE_REFRESH_MINUTES. The lock keeps a query from reading
+    while a refresh or rebuild is changing the trees.
     '''
+
+    def __init__(self):
+        '''
+        class constructor, the cache stays empty until load()
+        '''
+        self.lock = threading.RLock() # reentrant: update() holds it while refresh() may call load()
+        self.refreshing = False       # True once the background thread runs
 
     def setup(self, sensors: dict, now_minute: int) -> None:
         '''
@@ -214,6 +256,7 @@ class sensor_cache:
         self.share_start = {} # house -> time its data started arriving in the local database, None if not yet
         self.last_id = {}     # house -> highest row id read from that house's database
         self.skipped = 0      # messages that couldn't be cached
+        self.out_of_range = {house: 0 for house in sensors} # readings outside their sensor's metadata range, dropped
         for house in sensors:
             self.trees[house] = {'moisture': fenwick(self.size), 'water': fenwick(self.size), 'current': fenwick(self.size)}
             for board in sensors[house]:
@@ -244,7 +287,12 @@ class sensor_cache:
                 return
             for key, kind, info in self.sensors[house][board]:
                 if key in payload:
-                    value = normalize(kind, float(payload[key]), info, time_sent) # values arrive as strings
+                    raw = float(payload[key]) # values arrive as strings
+                    if not in_range(raw, info, time_sent):
+                        self.out_of_range[house] += 1
+                        self.skipped += 1
+                        continue
+                    value = normalize(kind, raw, info, time_sent)
                     if value is None:
                         self.skipped += 1
                     else:
@@ -305,7 +353,7 @@ class sensor_cache:
                 rows = read(house, f"select id, payload from {table} where payload->>'asset_uid' = any(%s) and time >= %s and time < %s",
                             (boards, since, self.share_start[house]))
             self.add_rows(house, rows)
-        print(f'cache: loaded in {time.time() - started:.2f} s, skipped {self.skipped} messages')
+        print(f'cache: loaded in {time.time() - started:.2f} s, skipped {self.skipped} messages, out of metadata range {self.out_of_range}')
 
     def refresh(self) -> None:
         '''
@@ -343,7 +391,7 @@ class sensor_cache:
         self.now_minute = now_minute
         for house in new_rows:
             self.add_rows(house, new_rows[house])
-        print(f'cache: refreshed in {time.time() - started:.2f} s, skipped {self.skipped} messages')
+        print(f'cache: refreshed in {time.time() - started:.2f} s, skipped {self.skipped} messages, out of metadata range {self.out_of_range}')
 
     def update(self) -> None:
         '''
@@ -354,13 +402,35 @@ class sensor_cache:
 
             None : the cache is updated
         '''
-        if time.time() - self.refreshed_at < CACHE_REFRESH_MINUTES * 60:
+        with self.lock: # the background thread and a query can both get here
+            if time.time() - self.refreshed_at < CACHE_REFRESH_MINUTES * 60:
+                return
+            self.refreshed_at = time.time() # set first, so a failing database is retried next interval, not on every query
+            try:
+                self.refresh()
+            except Exception as e:
+                print(f'cache: refresh failed, answering from the older data: {e}')
+
+    def start_background_refresh(self) -> None:
+        '''
+        Starts a daemon thread that calls update() every CACHE_REFRESH_MINUTES, so queries are answered
+        from fresh data without waiting for a database. Queries still call update() themselves, which
+        only does work if this thread has fallen behind
+
+        Returns:
+
+            None : the thread runs until the server exits
+        '''
+        if self.refreshing:
             return
-        self.refreshed_at = time.time() # set first, so a failing database is retried next interval, not on every query
-        try:
-            self.refresh()
-        except Exception as e:
-            print(f'cache: refresh failed, answering from the older data: {e}')
+        self.refreshing = True
+
+        def loop():
+            while True:
+                time.sleep(CACHE_REFRESH_MINUTES * 60)
+                self.update()
+
+        threading.Thread(target=loop, name='cache-refresh', daemon=True).start()
 
     def window(self, house: str, kind: str, minutes: int) -> tuple:
         '''
@@ -376,5 +446,6 @@ class sensor_cache:
 
             tuple : (sum, count)
         '''
-        end = self.now_minute - self.start_minute + 1
-        return self.trees[house][kind].range(end - minutes, end)
+        with self.lock: # a rebuild replaces the trees, don't read halfway through one
+            end = self.now_minute - self.start_minute + 1
+            return self.trees[house][kind].range(end - minutes, end)
