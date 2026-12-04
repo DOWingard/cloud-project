@@ -200,6 +200,7 @@ class nodes:
         except Exception as e:
             print(f'could not load the cache from the databases: {e}')
             sys.exit(1)
+        CACHE.start_background_refresh() # new readings every minute, off the query path
 
         # ensures its closed after, 'with' binds to __enter__ then calls __exit__ when
         # the 'with' block exits

@@ -5,6 +5,7 @@ and reported correctly. No database is needed, the cache is filled with made up 
 import random
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'backend'))
@@ -100,6 +101,49 @@ class CacheTest(unittest.TestCase):
         self.store.add(message('b-fridge', NOW, 'moist %', 120))    # over 100 %
         self.assertEqual(self.store.skipped, 3)
         self.assertEqual(self.store.window('House B', 'current', 60), (0.0, 0))
+
+    def test_readings_outside_the_metadata_range_are_dropped(self):
+        ranged = dict(info('%'), low=20, high=80) # the sensor was set to generate 20-80 %
+        store = cache.sensor_cache()
+        store.setup({'House B': {'b': [('moist %', 'moisture', ranged)]}}, NOW)
+        store.add(message('b', NOW, 'moist %', 50))   # inside: kept
+        store.add(message('b', NOW, 'moist %', 95))   # possible moisture, but outside what the sensor generates
+        store.add(message('b', NOW, 'moist %', 20))   # on the edge: kept
+        self.assertEqual(store.window('House B', 'moisture', 60), (70.0, 2))
+        self.assertEqual(store.out_of_range, {'House B': 1})
+
+    def test_volt_ammeter_range_only_applies_after_the_switch(self):
+        note = cache.read_conversion({'name': 'ACS712', 'conversion': {
+            'zero_current_v': 2.5, 'sensitivity_v_per_a': 0.1, 'volts_since': '2025-02-20T09:30:00Z'}})
+        since = int(note['since']) // 60
+        ranged = dict(info('V', 85, note), low=2.5, high=3.3) # metadata range is in volts
+        store = cache.sensor_cache()
+        store.setup({'House B': {'b': [('current_a', 'current', ranged)]}}, since + 10)
+        store.add(message('b', since - 10, 'current_a', 6))   # amps before the switch, outside 2.5-3.3 but kept
+        store.add(message('b', since + 1, 'current_a', 3.0))  # volts: 5 A
+        store.add(message('b', since + 2, 'current_a', 4.4))  # volts, outside 2.5-3.3: would be 19 A, dropped
+        total, count = store.window('House B', 'current', 60)
+        self.assertEqual(count, 2)
+        self.assertAlmostEqual(total, 11.0)
+        self.assertEqual(store.out_of_range, {'House B': 1})
+
+    def test_background_refresh_calls_update(self):
+        calls = []
+        self.store.update = lambda: calls.append(1)
+        sleeps = []
+        def fake_sleep(seconds):
+            sleeps.append(seconds)
+            if len(sleeps) > 2:
+                raise SystemExit # ends the thread's loop after two refreshes
+        with unittest.mock.patch('cache.time.sleep', fake_sleep), unittest.mock.patch('cache.threading.Thread') as thread:
+            self.store.start_background_refresh()
+            self.store.start_background_refresh() # a second call doesn't start a second thread
+            self.assertEqual(thread.call_count, 1)
+            loop = thread.call_args.kwargs['target']
+            with self.assertRaises(SystemExit):
+                loop()
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(sleeps[0], cache.CACHE_REFRESH_MINUTES * 60)
 
     def test_bad_messages_are_skipped(self):
         self.store.add(message('nobody', NOW, 'moist', 1))                                  # unknown board
