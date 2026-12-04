@@ -136,6 +136,31 @@ def source_notes(store) -> list:
     return notes
 
 
+def quality_notes(store, kind: str, minutes: int, span: str) -> list:
+    '''
+    Says how many of each house's readings were flagged by the gross range test (QARTOD). SUSPECT
+    readings are outside the range their sensor was set to in the metadata and are kept, FAIL readings
+    are physically impossible (or sent while a sensor switched units) and are left out
+
+    Args:
+
+        store   (sensor_cache) : the server's cache
+        kind    (string)       : 'moisture', 'water' or 'current'
+        minutes (int)          : window the counts cover, the reply's longest
+        span    (string)       : that window in words, e.g. 'past month'
+
+    Returns:
+
+        list : lines of text, e.g. "  House B (Leon): 12 suspect (kept), 3 fail (left out)"
+    '''
+    notes = [f'Data quality, {span} (gross range test: suspect = outside the sensor\'s configured range, kept; '
+             'fail = physically impossible, left out):']
+    for house in store.trees:
+        suspect, fail = store.quality(house, kind, minutes)
+        notes.append(f'  {house_label(house)}: {suspect} suspect, {fail} fail')
+    return notes
+
+
 def average_report(store, title: str, unit: str, kind: str, scale: float = 1.0) -> str:
     '''
     Builds the reply for Q1 and Q2: the average per house and for all houses together, over the
@@ -165,7 +190,8 @@ def average_report(store, title: str, unit: str, kind: str, scale: float = 1.0) 
             all_count += count
             line += f'  {house_label(house)} {average(total, count, unit)} |'
         lines.append(line + f'  All houses {average(all_sum, all_count, unit)}')
-    return '\n'.join(lines + [''] + source_notes(store))
+    longest_name, longest = max(WINDOWS, key=lambda w: w[1])
+    return '\n'.join(lines + [''] + quality_notes(store, kind, longest, longest_name.lower()) + [''] + source_notes(store))
 
 
 def electricity_report(store) -> str:
@@ -196,7 +222,7 @@ def electricity_report(store) -> str:
         lines.append(f'\n{house_label(totals[0][1])} used more electricity than {house_label(totals[1][1])}, by {diff:.2f} kWh ({diff / totals[1][0] * 100:.1f}% more)')
     else:
         lines.append('\nCannot compare, fewer than two houses have electricity data')
-    return '\n'.join(lines + [''] + source_notes(store))
+    return '\n'.join(lines + [''] + quality_notes(store, 'current', 24 * 60, 'past 24 hours') + [''] + source_notes(store))
 
 
 class nodes:

@@ -102,15 +102,17 @@ class CacheTest(unittest.TestCase):
         self.assertEqual(self.store.skipped, 3)
         self.assertEqual(self.store.window('House B', 'current', 60), (0.0, 0))
 
-    def test_readings_outside_the_metadata_range_are_dropped(self):
+    def test_readings_outside_the_metadata_range_are_suspect_and_kept(self):
         ranged = dict(info('%'), low=20, high=80) # the sensor was set to generate 20-80 %
         store = cache.sensor_cache()
         store.setup({'House B': {'b': [('moist %', 'moisture', ranged)]}}, NOW)
-        store.add(message('b', NOW, 'moist %', 50))   # inside: kept
-        store.add(message('b', NOW, 'moist %', 95))   # possible moisture, but outside what the sensor generates
-        store.add(message('b', NOW, 'moist %', 20))   # on the edge: kept
-        self.assertEqual(store.window('House B', 'moisture', 60), (70.0, 2))
-        self.assertEqual(store.out_of_range, {'House B': 1})
+        store.add(message('b', NOW, 'moist %', 50))   # inside: pass
+        store.add(message('b', NOW, 'moist %', 95))   # possible moisture, outside what the sensor generates: suspect, kept
+        store.add(message('b', NOW, 'moist %', 20))   # on the edge: pass
+        store.add(message('b', NOW, 'moist %', 120))  # impossible: fail, left out
+        self.assertEqual(store.window('House B', 'moisture', 60), (165.0, 3))
+        self.assertEqual(store.quality('House B', 'moisture', 60), (1, 1))
+        self.assertEqual(store.flag_totals(), {'House B': {'moisture': (1, 1)}})
 
     def test_volt_ammeter_range_only_applies_after_the_switch(self):
         note = cache.read_conversion({'name': 'ACS712', 'conversion': {
@@ -119,13 +121,23 @@ class CacheTest(unittest.TestCase):
         ranged = dict(info('V', 85, note), low=2.5, high=3.3) # metadata range is in volts
         store = cache.sensor_cache()
         store.setup({'House B': {'b': [('current_a', 'current', ranged)]}}, since + 10)
-        store.add(message('b', since - 10, 'current_a', 6))   # amps before the switch, outside 2.5-3.3 but kept
+        store.add(message('b', since - 10, 'current_a', 6))   # amps before the switch, outside 2.5-3.3 but not suspect
         store.add(message('b', since + 1, 'current_a', 3.0))  # volts: 5 A
-        store.add(message('b', since + 2, 'current_a', 4.4))  # volts, outside 2.5-3.3: would be 19 A, dropped
+        store.add(message('b', since + 2, 'current_a', 4.4))  # volts, outside 2.5-3.3: 19 A, suspect but kept
         total, count = store.window('House B', 'current', 60)
-        self.assertEqual(count, 2)
-        self.assertAlmostEqual(total, 11.0)
-        self.assertEqual(store.out_of_range, {'House B': 1})
+        self.assertEqual(count, 3)
+        self.assertAlmostEqual(total, 30.0)
+        self.assertEqual(store.quality('House B', 'current', 60), (1, 0))
+
+    def test_replies_report_the_flags(self):
+        ranged = dict(info('%'), low=20, high=80)
+        store = cache.sensor_cache()
+        store.setup({'House B': {'b': [('moist %', 'moisture', ranged)]}}, NOW)
+        store.add(message('b', NOW, 'moist %', 95))
+        store.add(message('b', NOW - 100, 'moist %', -5))
+        reply = network.average_report(store, 'title', '%', 'moisture')
+        self.assertIn('Data quality, past month', reply)
+        self.assertIn('House B (Leon): 1 suspect, 1 fail', reply)
 
     def test_background_refresh_calls_update(self):
         calls = []

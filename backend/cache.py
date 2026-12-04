@@ -159,8 +159,10 @@ def read_conversion(info: dict) -> dict:
 def in_range(value: float, info: dict, time_sent: float) -> bool:
     '''
     Checks a raw reading against the range its sensor was set to generate in the metadata
-    (desiredMinValue to desiredMaxValue). An ammeter that switched to volts is only checked from the
-    switch on, its metadata range is in volts and its older readings are amps
+    (desiredMinValue to desiredMaxValue). This is the operating range half of QARTOD's gross range
+    test: a reading outside it is flagged SUSPECT, kept in the averages and counted in the replies.
+    An ammeter that switched to volts is only checked from the switch on, its metadata range is in
+    volts and its older readings are amps
 
     Args:
 
@@ -183,7 +185,9 @@ def in_range(value: float, info: dict, time_sent: float) -> bool:
 
 def normalize(kind: str, value: float, info: dict, time_sent: float) -> float:
     '''
-    Converts a reading into its kind's shared unit: moisture %, water L, current A
+    Converts a reading into its kind's shared unit: moisture %, water L, current A. A value outside
+    VALID is physically impossible, the sensor spec half of QARTOD's gross range test: it is flagged
+    FAIL and left out of the averages
 
     Args:
 
@@ -196,8 +200,6 @@ def normalize(kind: str, value: float, info: dict, time_sent: float) -> float:
 
         float : the reading in the shared unit, None if it can't be used
     '''
-    if not in_range(value, info, time_sent):
-        return None
     note = info['conversion']
     if kind == 'moisture' and info['unit'] == 'V': # 0 V is dry, the sensor's max volts is fully wet
         value = value / info['max'] * 100
@@ -256,9 +258,10 @@ class sensor_cache:
         self.share_start = {} # house -> time its data started arriving in the local database, None if not yet
         self.last_id = {}     # house -> highest row id read from that house's database
         self.skipped = 0      # messages that couldn't be cached
-        self.out_of_range = {house: 0 for house in sensors} # readings outside their sensor's metadata range, dropped
+        self.flags = {}       # house -> {kind -> {'suspect': fenwick, 'fail': fenwick}}, counts of flagged readings by minute
         for house in sensors:
             self.trees[house] = {'moisture': fenwick(self.size), 'water': fenwick(self.size), 'current': fenwick(self.size)}
+            self.flags[house] = {kind: {'suspect': fenwick(self.size), 'fail': fenwick(self.size)} for kind in self.trees[house]}
             for board in sensors[house]:
                 self.owner[board] = house
 
@@ -288,15 +291,14 @@ class sensor_cache:
             for key, kind, info in self.sensors[house][board]:
                 if key in payload:
                     raw = float(payload[key]) # values arrive as strings
-                    if not in_range(raw, info, time_sent):
-                        self.out_of_range[house] += 1
-                        self.skipped += 1
-                        continue
                     value = normalize(kind, raw, info, time_sent)
-                    if value is None:
+                    if value is None: # FAIL: physically impossible, or sent during a sensor's unit switch
                         self.skipped += 1
-                    else:
-                        self.trees[house][kind].add(bucket, value)
+                        self.flags[house][kind]['fail'].add(bucket, 1.0)
+                        continue
+                    self.trees[house][kind].add(bucket, value)
+                    if not in_range(raw, info, time_sent): # SUSPECT: possible, but outside the sensor's own range
+                        self.flags[house][kind]['suspect'].add(bucket, 1.0)
         except (KeyError, TypeError, ValueError, ZeroDivisionError): # no timestamp, or a value that isn't a number
             self.skipped += 1
 
@@ -353,7 +355,7 @@ class sensor_cache:
                 rows = read(house, f"select id, payload from {table} where payload->>'asset_uid' = any(%s) and time >= %s and time < %s",
                             (boards, since, self.share_start[house]))
             self.add_rows(house, rows)
-        print(f'cache: loaded in {time.time() - started:.2f} s, skipped {self.skipped} messages, out of metadata range {self.out_of_range}')
+        print(f'cache: loaded in {time.time() - started:.2f} s, skipped {self.skipped} messages, flags this month {self.flag_totals()}')
 
     def refresh(self) -> None:
         '''
@@ -391,7 +393,7 @@ class sensor_cache:
         self.now_minute = now_minute
         for house in new_rows:
             self.add_rows(house, new_rows[house])
-        print(f'cache: refreshed in {time.time() - started:.2f} s, skipped {self.skipped} messages, out of metadata range {self.out_of_range}')
+        print(f'cache: refreshed in {time.time() - started:.2f} s, skipped {self.skipped} messages, flags this month {self.flag_totals()}')
 
     def update(self) -> None:
         '''
@@ -449,3 +451,38 @@ class sensor_cache:
         with self.lock: # a rebuild replaces the trees, don't read halfway through one
             end = self.now_minute - self.start_minute + 1
             return self.trees[house][kind].range(end - minutes, end)
+
+    def quality(self, house: str, kind: str, minutes: int) -> tuple:
+        '''
+        How many of one house's readings of one kind were flagged over the last few minutes
+
+        Args:
+
+            house   (string) : house name
+            kind    (string) : 'moisture', 'water' or 'current'
+            minutes (int)    : window length, ending at now_minute
+
+        Returns:
+
+            tuple : (suspect, fail), suspect readings are in window()'s averages, failed ones aren't
+        '''
+        with self.lock:
+            end = self.now_minute - self.start_minute + 1
+            flags = self.flags[house][kind]
+            return flags['suspect'].range(end - minutes, end)[1], flags['fail'].range(end - minutes, end)[1]
+
+    def flag_totals(self) -> dict:
+        '''
+        Flagged readings over the past month for every house and kind, for the server log
+
+        Returns:
+
+            dict : {house: {kind: (suspect, fail)}}, kinds with nothing flagged are left out
+        '''
+        totals = {}
+        for house in self.flags:
+            for kind in self.flags[house]:
+                suspect, fail = self.quality(house, kind, MONTH_MINUTES)
+                if suspect or fail:
+                    totals.setdefault(house, {})[kind] = (suspect, fail)
+        return totals
