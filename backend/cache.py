@@ -258,10 +258,14 @@ class sensor_cache:
         self.share_start = {} # house -> time its data started arriving in the local database, None if not yet
         self.last_id = {}     # house -> highest row id read from that house's database
         self.skipped = 0      # messages that couldn't be cached
-        self.flags = {}       # house -> {kind -> {'suspect': fenwick, 'fail': fenwick}}, counts of flagged readings by minute
+        # house -> {kind -> {'suspect': [buckets], 'fail': [buckets]}}, the minute of each flagged reading. Flags are rare,
+        # so a list of them is far smaller than a Fenwick tree with a slot for every minute of the month
+        self.flags = {}
         for house in sensors:
             self.trees[house] = {'moisture': fenwick(self.size), 'water': fenwick(self.size), 'current': fenwick(self.size)}
-            self.flags[house] = {kind: {'suspect': fenwick(self.size), 'fail': fenwick(self.size)} for kind in self.trees[house]}
+            self.flags[house] = {}
+            for kind in self.trees[house]:
+                self.flags[house][kind] = {'suspect': [], 'fail': []}
             for board in sensors[house]:
                 self.owner[board] = house
 
@@ -294,11 +298,11 @@ class sensor_cache:
                     value = normalize(kind, raw, info, time_sent)
                     if value is None: # FAIL: physically impossible, or sent during a sensor's unit switch
                         self.skipped += 1
-                        self.flags[house][kind]['fail'].add(bucket, 1.0)
+                        self.flags[house][kind]['fail'].append(bucket)
                         continue
                     self.trees[house][kind].add(bucket, value)
                     if not in_range(raw, info, time_sent): # SUSPECT: possible, but outside the sensor's own range
-                        self.flags[house][kind]['suspect'].add(bucket, 1.0)
+                        self.flags[house][kind]['suspect'].append(bucket)
         except (KeyError, TypeError, ValueError, ZeroDivisionError): # no timestamp, or a value that isn't a number
             self.skipped += 1
 
@@ -468,8 +472,14 @@ class sensor_cache:
         '''
         with self.lock:
             end = self.now_minute - self.start_minute + 1
-            flags = self.flags[house][kind]
-            return flags['suspect'].range(end - minutes, end)[1], flags['fail'].range(end - minutes, end)[1]
+            counts = []
+            for flag in ('suspect', 'fail'):
+                count = 0
+                for bucket in self.flags[house][kind][flag]: # one pass over the flagged minutes, there are few of them
+                    if end - minutes <= bucket < end:
+                        count += 1
+                counts.append(count)
+            return counts[0], counts[1]
 
     def flag_totals(self) -> dict:
         '''
