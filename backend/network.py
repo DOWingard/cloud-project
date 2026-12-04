@@ -9,6 +9,7 @@ import cache
 WILDCARD_BIND="0.0.0.0"
 PORT=6767
 END = b'\x00' # sent after every reply so the client knows the reply is done, long replies arrive in pieces
+CLIENT_TIMEOUT = 10 # seconds the server waits for a client's message before it drops the connection
 
 # The only three queries the server answers, the client sends the id (Q1, Q2 or Q3)
 QUERIES = {
@@ -277,23 +278,25 @@ class nodes:
             TCPsocket.listen(5)
             isUp = True
 
-            while isUp:                                    # outer loop: one iteration per client
+            while isUp:                                    # one iteration per client, one message per connection
                 incomingSocket, incomingAddress = TCPsocket.accept()
                 print(f"Client connected: {incomingAddress}")
-                with incomingSocket:                       # closes the connection when the block ends
+                with incomingSocket:                       # closes the connection when the block ends, right after the reply
+                    incomingSocket.settimeout(CLIENT_TIMEOUT) # a client that connects and sends nothing can't block the others
                     try:
-                        while True:                        # inner loop: one iteration per message
-                            data = incomingSocket.recv(self.bufSize)
-                            if not data:                   # empty bytes = client closed the connection
-                                print(f"Client disconnected: {incomingAddress}")
-                                break
-                            userMessage = data.decode('utf-8').strip()
+                        data = incomingSocket.recv(self.bufSize)
+                        if not data:                       # empty bytes = client closed without sending anything
+                            print(f"Client disconnected without a message: {incomingAddress}")
+                        else:
+                            userMessage = data.decode('utf-8', errors='replace').strip() # bytes that aren't text (e.g. https sent to this port) become '?' instead of crashing the server
                             print(userMessage)
                             if userMessage == 'exit':
                                 incomingSocket.sendall(b'shutting down the server' + END)
                                 isUp = False
-                                break
-                            incomingSocket.sendall(self._processMessage(userMessage).encode('utf-8') + END)
+                            else:
+                                incomingSocket.sendall(self._processMessage(userMessage).encode('utf-8') + END)
+                    except TimeoutError:
+                        print(f"Client {incomingAddress} sent nothing for {CLIENT_TIMEOUT} s, closing the connection")
                     except OSError as e:
                         print(f"Connection error with {incomingAddress}: {e}")
 
