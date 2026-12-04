@@ -1,0 +1,311 @@
+{
+ "real": {
+  "n": 28897,
+  "stores": {
+   "naive list (today)": {
+    "build_ms": 1.2191999703645706,
+    "query_ms": 3.5493499599397182,
+    "mem_mb": 3.48324,
+    "matches_naive": true
+   },
+   "sorted array + bisect": {
+    "build_ms": 0.14209991786628962,
+    "query_ms": 0.27979991864413023,
+    "mem_mb": 2.081,
+    "matches_naive": true
+   },
+   "ring buffer + prefix sums": {
+    "build_ms": 1.8041000002995133,
+    "query_ms": 0.009999959729611874,
+    "mem_mb": 1.049223,
+    "matches_naive": true
+   },
+   "hashmap of minute buckets": {
+    "build_ms": 4.297900013625622,
+    "query_ms": 2.4517999263480306,
+    "mem_mb": 2.439672,
+    "matches_naive": true
+   },
+   "Fenwick tree (minute buckets)": {
+    "build_ms": 31.31380002014339,
+    "query_ms": 0.0070999376475811005,
+    "mem_mb": 2.793304,
+    "matches_naive": true
+   },
+   "SortedList (tree-like)": {
+    "build_ms": 1.9807000644505024,
+    "query_ms": 1.3622999540530145,
+    "mem_mb": 4.618232,
+    "matches_naive": true
+   }
+  }
+ },
+ "synthetic": {
+  "1000": {
+   "naive list (today)": {
+    "build_ms": 0.04249997437000275,
+    "query_ms": 0.11205003829672933,
+    "mem_mb": 0.121104,
+    "matches_naive": true
+   },
+   "sorted array + bisect": {
+    "build_ms": 0.0035999109968543053,
+    "query_ms": 0.008500064723193645,
+    "mem_mb": 0.07236,
+    "matches_naive": true
+   },
+   "ring buffer + prefix sums": {
+    "build_ms": 0.062000006437301636,
+    "query_ms": 0.00700005330145359,
+    "mem_mb": 0.033375,
+    "matches_naive": true
+   },
+   "hashmap of minute buckets": {
+    "build_ms": 0.15959993470460176,
+    "query_ms": 1.7229999648407102,
+    "mem_mb": 0.163152,
+    "matches_naive": true
+   },
+   "Fenwick tree (minute buckets)": {
+    "build_ms": 1.4633000828325748,
+    "query_ms": 0.005699926987290382,
+    "mem_mb": 2.199552,
+    "matches_naive": true
+   },
+   "SortedList (tree-like)": {
+    "build_ms": 0.06490002851933241,
+    "query_ms": 0.04244997398927808,
+    "mem_mb": 0.152616,
+    "matches_naive": true
+   }
+  },
+  "3000": {
+   "naive list (today)": {
+    "build_ms": 0.13289996422827244,
+    "query_ms": 0.3468500217422843,
+    "mem_mb": 0.362256,
+    "matches_naive": true
+   },
+   "sorted array + bisect": {
+    "build_ms": 0.006600050255656242,
+    "query_ms": 0.02310005947947502,
+    "mem_mb": 0.216328,
+    "matches_naive": true
+   },
+   "ring buffer + prefix sums": {
+    "build_ms": 0.15440001152455807,
+    "query_ms": 0.008300063200294971,
+    "mem_mb": 0.131631,
+    "matches_naive": true
+   },
+   "hashmap of minute buckets": {
+    "build_ms": 0.4898000042885542,
+    "query_ms": 1.7480499809607863,
+    "mem_mb": 0.518704,
+    "matches_naive": true
+   },
+   "Fenwick tree (minute buckets)": {
+    "build_ms": 3.7731999764218926,
+    "query_ms": 0.0071999384090304375,
+    "mem_mb": 2.345456,
+    "matches_naive": true
+   },
+   "SortedList (tree-like)": {
+    "build_ms": 0.1794000854715705,
+    "query_ms": 0.12120004976168275,
+    "mem_mb": 0.472728,
+    "matches_naive": true
+   }
+  },
+  "10000": {
+   "naive list (today)": {
+    "build_ms": 0.37049991078674793,
+    "query_ms": 1.117300009354949,
+    "mem_mb": 1.205352,
+    "matches_naive": true
+   },
+   "sorted array + bisect": {
+    "build_ms": 0.015300000086426735,
+    "query_ms": 0.07300003198906779,
+    "mem_mb": 0.720288,
+    "matches_naive": true
+   },
+   "ring buffer + prefix sums": {
+    "build_ms": 0.4805000498890877,
+    "query_ms": 0.009400013368576765,
+    "mem_mb": 0.262663,
+    "matches_naive": true
+   },
+   "hashmap of minute buckets": {
+    "build_ms": 1.6311000799760222,
+    "query_ms": 2.3176000104285777,
+    "mem_mb": 1.436416,
+    "matches_naive": true
+   },
+   "Fenwick tree (minute buckets)": {
+    "build_ms": 12.253900058567524,
+    "query_ms": 0.007800001185387373,
+    "mem_mb": 2.712672,
+    "matches_naive": true
+   },
+   "SortedList (tree-like)": {
+    "build_ms": 0.8198000723496079,
+    "query_ms": 0.41164999129250646,
+    "mem_mb": 1.593168,
+    "matches_naive": true
+   }
+  },
+  "30000": {
+   "naive list (today)": {
+    "build_ms": 1.1282000923529267,
+    "query_ms": 3.28770000487566,
+    "mem_mb": 3.606632,
+    "matches_naive": true
+   },
+   "sorted array + bisect": {
+    "build_ms": 0.07760000880807638,
+    "query_ms": 0.21915003890171647,
+    "mem_mb": 2.160256,
+    "matches_naive": true
+   },
+   "ring buffer + prefix sums": {
+    "build_ms": 1.7242999747395515,
+    "query_ms": 0.01014996087178588,
+    "mem_mb": 1.049063,
+    "matches_naive": true
+   },
+   "hashmap of minute buckets": {
+    "build_ms": 4.7194999642670155,
+    "query_ms": 3.0743999523110688,
+    "mem_mb": 3.357928,
+    "matches_naive": true
+   },
+   "Fenwick tree (minute buckets)": {
+    "build_ms": 34.15700001642108,
+    "query_ms": 0.008700008038431406,
+    "mem_mb": 3.326432,
+    "matches_naive": true
+   },
+   "SortedList (tree-like)": {
+    "build_ms": 1.7915000207722187,
+    "query_ms": 1.1396000045351684,
+    "mem_mb": 4.79448,
+    "matches_naive": true
+   }
+  },
+  "100000": {
+   "naive list (today)": {
+    "build_ms": 5.799199920147657,
+    "query_ms": 13.332800008356571,
+    "mem_mb": 12.001088,
+    "matches_naive": true
+   },
+   "sorted array + bisect": {
+    "build_ms": 0.5991000216454268,
+    "query_ms": 0.8095499943010509,
+    "mem_mb": 7.200216,
+    "matches_naive": true
+   },
+   "ring buffer + prefix sums": {
+    "build_ms": 5.57369994930923,
+    "query_ms": 0.012499978765845299,
+    "mem_mb": 4.194775,
+    "matches_naive": true
+   },
+   "hashmap of minute buckets": {
+    "build_ms": 15.225399984046817,
+    "query_ms": 3.8945500273257494,
+    "mem_mb": 6.28844,
+    "matches_naive": true
+   },
+   "Fenwick tree (minute buckets)": {
+    "build_ms": 108.66090003401041,
+    "query_ms": 0.01055002212524414,
+    "mem_mb": 4.025392,
+    "matches_naive": true
+   },
+   "SortedList (tree-like)": {
+    "build_ms": 7.293200003914535,
+    "query_ms": 3.8522499962709844,
+    "mem_mb": 15.999552,
+    "matches_naive": true
+   }
+  },
+  "300000": {
+   "naive list (today)": {
+    "build_ms": 25.644800043664873,
+    "query_ms": 41.94269992876798,
+    "mem_mb": 36.20164,
+    "matches_naive": true
+   },
+   "sorted array + bisect": {
+    "build_ms": 2.669300069101155,
+    "query_ms": 2.9096000362187624,
+    "mem_mb": 21.6002,
+    "matches_naive": true
+   },
+   "ring buffer + prefix sums": {
+    "build_ms": 17.33639999292791,
+    "query_ms": 0.015249999705702066,
+    "mem_mb": 8.389079,
+    "matches_naive": true
+   },
+   "hashmap of minute buckets": {
+    "build_ms": 39.45689997635782,
+    "query_ms": 4.01649996638298,
+    "mem_mb": 6.836384,
+    "matches_naive": true
+   },
+   "Fenwick tree (minute buckets)": {
+    "build_ms": 325.03670000005513,
+    "query_ms": 0.01610000617802143,
+    "mem_mb": 4.192168,
+    "matches_naive": true
+   },
+   "SortedList (tree-like)": {
+    "build_ms": 40.32719996757805,
+    "query_ms": 12.918449996504933,
+    "mem_mb": 48.013936,
+    "matches_naive": true
+   }
+  },
+  "1000000": {
+   "naive list (today)": {
+    "build_ms": 89.560899999924,
+    "query_ms": 135.33755001844838,
+    "mem_mb": 120.448808,
+    "matches_naive": true
+   },
+   "sorted array + bisect": {
+    "build_ms": 7.882699952460825,
+    "query_ms": 13.559749990236014,
+    "mem_mb": 72.0002,
+    "matches_naive": true
+   },
+   "ring buffer + prefix sums": {
+    "build_ms": 58.64349997136742,
+    "query_ms": 0.021900050342082977,
+    "mem_mb": 33.554903,
+    "matches_naive": true
+   },
+   "hashmap of minute buckets": {
+    "build_ms": 122.08339991047978,
+    "query_ms": 4.03965002624318,
+    "mem_mb": 6.840608,
+    "matches_naive": true
+   },
+   "Fenwick tree (minute buckets)": {
+    "build_ms": 1081.6147000296041,
+    "query_ms": 0.030700000934302807,
+    "mem_mb": 4.257864,
+    "matches_naive": true
+   },
+   "SortedList (tree-like)": {
+    "build_ms": 154.94680008850992,
+    "query_ms": 43.59855002257973,
+    "mem_mb": 160.065808,
+    "matches_naive": true
+   }
+  }
+ }
+}
