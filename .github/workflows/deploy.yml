@@ -10,6 +10,9 @@ on: #runs on manual or push to main
 
 jobs: # one job per VM
   deploy-server:
+    # the runners execute commands on our VMs, so only a push or manual run by one of us deploys
+    # (deploy-client needs this job, so it is skipped too)
+    if: contains(fromJSON('["DOWingard", "yushasama"]'), github.actor)
     runs-on: [self-hosted, windows, server] # picks runner by assigned label
     env:
       NEON_DB_URL_DEREK: ${{ secrets.NEON_DB_URL_DEREK }} # House A database url: repo secret, masked in logs
