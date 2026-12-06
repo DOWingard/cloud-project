@@ -39,6 +39,48 @@ where the two variables are `NEON_DB_URL_DEREK` and `NEON_DB_URL_LEON`, then.
 This method is not scalable, but we wanted to do query federation as opposed to using the replicated data in one database and backfilling to store all prior data. In practice, the latter is preferable so scaling to N houses does not mean N database connections, though there would likely not be multiple databases to begin with if we are assuming a startup company beginning to scale.
 
 
+## System Design
+
+The browser only talks to `web.py`, and `web.py` only talks to the server over TCP. The server is the only part that connects to the databases, and it answers every query from its in-memory cache.
+
+```mermaid
+flowchart LR
+    user(["User's browser"])
+
+    subgraph gcp["GCP Windows VMs"]
+        subgraph clientvm["Client VM: cloud-web service"]
+            web["web.py<br/>serves the page on port 80<br/>matches the text to Q1, Q2 or Q3<br/>rejects anything else"]
+        end
+        subgraph servervm["Server VM: cloud-server service"]
+            server["server.py / network.py<br/>answers Q1, Q2, Q3 on port 6767"]
+            cache["cache.py<br/>Fenwick sum and count trees<br/>per house: moisture, water, current<br/>1-minute buckets, past 30 days<br/>loads at startup, new rows every minute"]
+        end
+    end
+
+    subgraph neon["Neon Postgres"]
+        dbA[("Derek's database<br/>iot_virtual, iot_metadata")]
+        dbB[("Leon's database<br/>sensor_data_virtual, sensor_data_metadata")]
+    end
+
+    subgraph dataniz["DataNiz virtual devices"]
+        devA["House A: 2 fridges, dishwasher"]
+        devB["House B: 2 fridges, dishwasher"]
+    end
+
+    user -- "HTTP" --> web
+    web -- "TCP, query id" --> server
+    server -- "reads" --> cache
+    dbA -- "metadata, House A readings,<br/>House B's shared copy" --> cache
+    dbB -- "metadata, House B readings<br/>from before sharing started" --> cache
+    devA --> dbA
+    devB --> dbB
+    devB -. "DataNiz sharing, forward-only, since Dec 4" .-> dbA
+
+    gh["GitHub Actions<br/>push to main"]
+    gh -. "install-server.ps1, DB URLs from secrets" .-> servervm
+    gh -. "install-client.ps1, SERVER_HOST" .-> clientvm
+```
+
 ## Running Locally
 
 After copying the `cp .env.example .env`, you can set this up locally using 2 terminals with the venv active (or running them as background processes from the same terminal with the active venv) via:
@@ -58,6 +100,8 @@ pip install -r requirements.txt
 cd backend; python server.py    # process/terminal 1
 cd backend; python web.py       # process/terminal 2
 ```
+
+## System Design
 
 ## Further Documentation
 * [Data Retrieval](docs/DATARETRIEVAL.md)
